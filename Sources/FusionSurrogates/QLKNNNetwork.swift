@@ -10,6 +10,21 @@ import MLXNN
 /// Output: 8 fluxes [efiITG, efeITG, pfeITG, efeTEM, efiTEM, pfeTEM, efeETG, gamma_max]
 public class QLKNNNetwork: Module, UnaryLayer {
 
+    static let weightMappings: [(parameterName: String, weightName: String)] = [
+        ("layer0.weight", "_network.model.0.weight"),
+        ("layer0.bias", "_network.model.0.bias"),
+        ("layer2.weight", "_network.model.2.weight"),
+        ("layer2.bias", "_network.model.2.bias"),
+        ("layer4.weight", "_network.model.4.weight"),
+        ("layer4.bias", "_network.model.4.bias"),
+        ("layer6.weight", "_network.model.6.weight"),
+        ("layer6.bias", "_network.model.6.bias"),
+        ("layer8.weight", "_network.model.8.weight"),
+        ("layer8.bias", "_network.model.8.bias"),
+        ("layer10.weight", "_network.model.10.weight"),
+        ("layer10.bias", "_network.model.10.bias")
+    ]
+
     // Network layers
     @ModuleInfo var layer0: Linear
     @ModuleInfo var layer2: Linear
@@ -60,35 +75,26 @@ public class QLKNNNetwork: Module, UnaryLayer {
             throw QLKNNError.invalidWeights("Failed to load weights from \(weightsURL.path): \(error)")
         }
 
-        // Create network
         let network = QLKNNNetwork()
-
-        // Build flattened parameters dictionary
-        var params: [String: MLXArray] = [:]
-
-        // Map ONNX layer names to our layer names
-        params["layer0.weight"] = loadedWeights["_network.model.0.weight"]!
-        params["layer0.bias"] = loadedWeights["_network.model.0.bias"]!
-
-        params["layer2.weight"] = loadedWeights["_network.model.2.weight"]!
-        params["layer2.bias"] = loadedWeights["_network.model.2.bias"]!
-
-        params["layer4.weight"] = loadedWeights["_network.model.4.weight"]!
-        params["layer4.bias"] = loadedWeights["_network.model.4.bias"]!
-
-        params["layer6.weight"] = loadedWeights["_network.model.6.weight"]!
-        params["layer6.bias"] = loadedWeights["_network.model.6.bias"]!
-
-        params["layer8.weight"] = loadedWeights["_network.model.8.weight"]!
-        params["layer8.bias"] = loadedWeights["_network.model.8.bias"]!
-
-        params["layer10.weight"] = loadedWeights["_network.model.10.weight"]!
-        params["layer10.bias"] = loadedWeights["_network.model.10.bias"]!
+        let params = try makeParameters(from: loadedWeights)
 
         // Update network with loaded parameters
         network.update(parameters: ModuleParameters.unflattened(params))
 
         return network
+    }
+
+    static func makeParameters(from loadedWeights: [String: MLXArray]) throws -> [String: MLXArray] {
+        var params: [String: MLXArray] = [:]
+
+        for mapping in weightMappings {
+            guard let weight = loadedWeights[mapping.weightName] else {
+                throw QLKNNError.invalidWeights("Missing required weight: \(mapping.weightName)")
+            }
+            params[mapping.parameterName] = weight
+        }
+
+        return params
     }
 
     /// Forward pass
@@ -126,7 +132,7 @@ public class QLKNNNetwork: Module, UnaryLayer {
     /// - Returns: Dictionary of output arrays [String: MLXArray]
     public func predict(_ inputs: [String: MLXArray]) throws -> [String: MLXArray] {
         // Convert inputs to 2D array [batch_size, 10]
-        let batchInput = Self.batchToInputArray(inputs)
+        let batchInput = try Self.batchToInputArray(inputs)
 
         // Forward pass
         let outputs = self(batchInput)  // [batch_size, 8]
@@ -146,13 +152,13 @@ public class QLKNNNetwork: Module, UnaryLayer {
     }
 
     /// Convert dictionary inputs to 2D array for network input
-    static func batchToInputArray(_ inputs: [String: MLXArray]) -> MLXArray {
+    static func batchToInputArray(_ inputs: [String: MLXArray]) throws -> MLXArray {
         let inputNames = QLKNN.inputParameterNames
 
         var columns: [MLXArray] = []
         for name in inputNames {
             guard let array = inputs[name] else {
-                fatalError("Missing input parameter: \(name)")
+                throw QLKNNError.missingParameter(name)
             }
             // Ensure shape is [batch_size, 1] for stacking
             let reshaped = reshaped(array, [-1, 1])

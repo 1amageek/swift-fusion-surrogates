@@ -89,7 +89,7 @@ struct Float32PrecisionTests {
     }
 
     @Test("predictScalar uses Float parameters")
-    func predictScalarFloat() {
+    func predictScalarFloat() throws {
         // This test verifies the API accepts Float, not Double
         // Cannot test actual prediction without Python environment
 
@@ -107,7 +107,7 @@ struct Float32PrecisionTests {
         ]
 
         // Verify inputs pass validation
-        try? QLKNN.validateInputs(inputs)
+        try QLKNN.validateInputs(inputs)
 
         // Type check: ensure method signature accepts Float
         let _: ([String: Float], Int) throws -> [String: MLXArray] = { _, _ in [:] }

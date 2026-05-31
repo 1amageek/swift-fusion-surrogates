@@ -128,6 +128,24 @@ struct WeightLoadingTests {
         #expect(networkParams["layer10.bias"]?.shape == [8])
     }
 
+    @Test("Network parameter mapping rejects missing weight keys")
+    func networkParameterMappingRejectsMissingWeights() throws {
+        var weights: [String: MLXArray] = [:]
+        for mapping in QLKNNNetwork.weightMappings {
+            weights[mapping.weightName] = MLXArray.zeros([1])
+        }
+        weights.removeValue(forKey: "_network.model.10.bias")
+
+        do {
+            _ = try QLKNNNetwork.makeParameters(from: weights)
+            #expect(Bool(false), "Missing weights should throw")
+        } catch QLKNNError.invalidWeights(let message) {
+            #expect(message.contains("_network.model.10.bias"))
+        } catch {
+            #expect(Bool(false), "Unexpected error type: \(error)")
+        }
+    }
+
     @Test("Loaded weights contain finite values")
     func weightsAreFinite() throws {
         guard let resourceURL = Bundle.module.url(

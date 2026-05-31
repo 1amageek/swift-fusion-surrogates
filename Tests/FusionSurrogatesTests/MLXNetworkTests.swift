@@ -72,6 +72,31 @@ struct MLXNetworkTests {
         }
     }
 
+    @Test("Predict throws on missing dictionary input")
+    func predictThrowsOnMissingInput() throws {
+        let network = QLKNNNetwork()
+        let inputs: [String: MLXArray] = [
+            "Ati": MLXArray([Float(5.0), Float(6.0)], [2]),
+            "Ate": MLXArray([Float(5.0), Float(6.0)], [2]),
+            "Ane": MLXArray([Float(1.0), Float(1.5)], [2]),
+            "Ani": MLXArray([Float(1.0), Float(1.5)], [2]),
+            "q": MLXArray([Float(2.0), Float(2.5)], [2]),
+            "smag": MLXArray([Float(1.0), Float(1.2)], [2]),
+            "x": MLXArray([Float(0.3), Float(0.35)], [2]),
+            "Ti_Te": MLXArray([Float(1.0), Float(1.0)], [2]),
+            "LogNuStar": MLXArray([Float(-10.0), Float(-9.5)], [2])
+        ]
+
+        do {
+            _ = try network.predict(inputs)
+            #expect(Bool(false), "Missing input should throw")
+        } catch QLKNNError.missingParameter(let name) {
+            #expect(name == "normni")
+        } catch {
+            #expect(Bool(false), "Unexpected error type: \(error)")
+        }
+    }
+
     @Test("Single sample prediction")
     func singleSamplePrediction() throws {
         let network = try QLKNNNetwork.loadDefault()
