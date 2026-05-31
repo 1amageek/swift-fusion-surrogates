@@ -35,18 +35,30 @@ public class QLKNNNetwork: Module, UnaryLayer {
             throw QLKNNError.modelNotFound("Default model weights not found in bundle")
         }
 
-        return try load(weightsPath: resourceURL.path)
+        return try load(weightsURL: resourceURL)
     }
 
-    /// Load network from SafeTensors weights file
+    /// Load network from SafeTensors weights file path
     public static func load(weightsPath: String) throws -> QLKNNNetwork {
-        guard FileManager.default.fileExists(atPath: weightsPath) else {
-            throw QLKNNError.modelNotFound("Weights file not found: \(weightsPath)")
+        let url = URL(fileURLWithPath: weightsPath)
+        return try load(weightsURL: url)
+    }
+
+    /// Load network from SafeTensors weights URL
+    public static func load(weightsURL: URL) throws -> QLKNNNetwork {
+        // Preserve a typed, actionable error when a local weights file is missing,
+        // mirroring ModelLoader.loadSafeTensors instead of surfacing an opaque MLX error.
+        if weightsURL.isFileURL, !FileManager.default.fileExists(atPath: weightsURL.path) {
+            throw QLKNNError.modelNotFound("Weights file not found: \(weightsURL.path)")
         }
 
         // Load weights directly using MLX
-        let url = URL(fileURLWithPath: weightsPath)
-        let loadedWeights = try MLX.loadArrays(url: url)
+        let loadedWeights: [String: MLXArray]
+        do {
+            loadedWeights = try MLX.loadArrays(url: weightsURL)
+        } catch {
+            throw QLKNNError.invalidWeights("Failed to load weights from \(weightsURL.path): \(error)")
+        }
 
         // Create network
         let network = QLKNNNetwork()
